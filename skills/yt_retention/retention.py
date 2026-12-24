@@ -1,90 +1,107 @@
 #!/usr/bin/env python3
-"""retention.py - read a YouTube Studio audience-retention export and find the leaks.
+"""Analisis CSV dua kolom: posisi lalu retensi dalam persen."""
+import argparse
+import csv
+import json
+import math
+from pathlib import Path
+import re
+import sys
 
-    python3 retention.py retention.csv
-    python3 retention.py retention.csv --transcript transcript.srt   # names what was said at each drop
-    python3 retention.py retention.csv --json
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'yt_edit'))
+from deadair import load, parse_ts
 
-Get the file from Studio: Analytics -> a video -> Engagement -> the audience-retention chart ->
-the download icon -> "Audience retention". Two columns, a position (percent or seconds) and a
-percentage still watching.
 
-It reports three things, because they are three different problems with three different fixes:
-  HOOK LEAK    what you lost in the first 30 seconds
-  CLIFFS       single steep drops - a specific moment people left at
-  SLIDE        the steady bleed rate across the flat middle
-
-With --transcript it prints what you were saying at each cliff, which is the only version of this
-report you can act on without scrubbing the video yourself.
-"""
-import csv, json, os, re, sys
-
-def load_csv(path):
+def load_csv(path, axis):
     rows = []
-    with open(path, newline="", encoding="utf-8-sig", errors="replace") as fh:
-        for r in csv.reader(fh):
-            nums = []
-            for c in r:
-                c = c.strip().replace("%", "").replace(",", "")
-                try: nums.append(float(c))
-                except ValueError: nums.append(None)
-            vals = [n for n in nums if n is not None]
-            if len(vals) >= 2: rows.append((vals[0], vals[1]))
-    return rows
+    with open(path, newline='', encoding='utf-8-sig') as f:
+        first = f.readline()
+        delim = ';' if ';' in first else '\t' if '\t' in first else ','
+        f.seek(0)
+        for i, row in enumerate(csv.reader(f, delimiter=delim), 1):
+            if not row:
+                continue
+            if len(row) != 2:
+                raise ValueError(f'Baris {i}: pilih dua kolom saja (posisi dan retensi)')
+            x, y = (s.strip().replace(',', '.') for s in row)
+            if i == 1 and re.search('[a-z]', x, re.I) and not re.match(r'^[+\-.0-9]', x):
+                if axis == 'auto':
+                    if re.search('%|persen|percent|relative', x, re.I):
+                        axis = 'percent'
+                    elif re.search(r'detik|second|sec\b|\bs\b|mm:ss', x, re.I):
+                        axis = 'seconds'
+                continue
+            if axis == 'auto':
+                if '%' in x or ':' in x:
+                    axis = 'percent' if '%' in x else 'seconds'
+                else:
+                    raise ValueError('Satuan ambigu. Pilih --axis seconds atau --axis percent')
+            if ('%' in x and axis != 'percent') or (':' in x and axis != 'seconds'):
+                raise ValueError(f'Satuan bertentangan di baris {i}')
+            pos = parse_ts(x) if ':' in x else float(x.removesuffix('%'))
+            val = float(y.removesuffix('%'))
+            if not (0 <= pos < math.inf and 0 <= val < math.inf) or (rows and pos <= rows[-1][0]):
+                raise ValueError(f'Baris {i}: posisi harus naik, nilai harus nonnegatif')
+            if axis == 'percent' and pos > 100:
+                raise ValueError('Posisi melebihi 100%')
+            rows.append((pos, val))
+    if len(rows) < 2:
+        raise ValueError('Minimal dua titik data')
+    return rows, axis
+
 
 def main():
-    a = sys.argv[1:]
-    as_json = "--json" in a; a = [x for x in a if x != "--json"]
-    tr = a[a.index("--transcript") + 1] if "--transcript" in a else None
-    files = [x for x in a if not x.startswith("--") and x != tr]
-    if not files or not os.path.exists(files[0]): print(__doc__); sys.exit(1)
-    rows = load_csv(files[0])
-    if len(rows) < 8: print("could not read at least 8 data points from that csv"); sys.exit(1)
-    xs = [r[0] for r in rows]; ys = [r[1] for r in rows]
-    pct_axis = max(xs) <= 100.5
-    dur = None
-    if "--duration" in a: dur = float(a[a.index("--duration") + 1])
-    def at(x): return (x / 100.0 * dur) if (pct_axis and dur) else x
-    start = ys[0] or 100.0
-    # HOOK: the first 30 seconds, or the first 10% when the axis is a percentage and we have no duration
-    cutoff = 30.0 if not pct_axis else (30.0 / dur * 100 if dur else 10.0)
-    hook_end = min((y for x, y in rows if x <= cutoff), default=start)
-    hook_leak = start - hook_end
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('csv')
+    p.add_argument('--axis', choices=['seconds', 'percent', 'auto'], default='auto')
+    p.add_argument('--duration', type=float)
+    p.add_argument('--transcript')
+    p.add_argument('--json', action='store_true')
+    args = p.parse_args()
+    dur = args.duration
+    if dur is not None and not 0 < dur < math.inf:
+        p.error('--duration harus detik positif')
+    try:
+        rows, axis = load_csv(args.csv, args.axis)
+        cues = load(args.transcript) if args.transcript else []
+    except (ValueError, TypeError, OSError, OverflowError, csv.Error) as err:
+        p.error(str(err))
+    if axis == 'seconds' and dur and rows[-1][0] > dur:
+        p.error('Posisi melebihi durasi video')
+    if axis == 'percent' and cues and not dur:
+        p.error('Tambahkan --duration dalam detik untuk menyelaraskan transkrip')
+    scale = 1 if axis == 'seconds' else dur / 100 if dur else None
+    cutoff = 30 / scale + 1e-9 if scale else 10
+    opening = [(x, y) for x, y in rows if x <= cutoff]
+    if not opening:
+        p.error('Tidak ada sampel pembukaan')
+    x0, start = rows[0]
+    x1, y1 = opening[-1]
+    leak = round(start - y1, 3)
+    end, last = rows[-1]
+    slide = round((y1 - last) / (end - x1), 4) if end > x1 else None
     drops = []
-    for i in range(1, len(rows)):
-        d = ys[i - 1] - ys[i]
-        span = xs[i] - xs[i - 1] or 1
-        drops.append((d / span, xs[i - 1], xs[i], d))
-    drops.sort(reverse=True)
-    cliffs = [{"from": round(a1, 2), "to": round(b1, 2), "lost": round(d, 2),
-               "at_seconds": round(at(a1), 1) if (not pct_axis or dur) else None}
-              for _, a1, b1, d in drops[:5] if d > 0.8]
-    mid = [d for d, x0, _, _ in [(r[0], r[1], r[2], r[3]) for r in drops] if x0 > cutoff]
-    slide = sum(mid) / len(mid) if mid else 0
-    said = {}
-    if tr and os.path.exists(tr):
-        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "yt-edit"))
-        from deadair import load as load_cues
-        cues = load_cues(tr)
-        for c in cliffs:
-            if c["at_seconds"] is None: continue
-            t = c["at_seconds"]
-            near = [q[2] for q in cues if q[0] <= t + 4 and q[1] >= t - 4]
-            said[str(c["from"])] = " ".join(near)[:140]
-    out = {"points": len(rows), "start": start, "hook_leak": round(hook_leak, 2),
-           "end": ys[-1], "cliffs": cliffs, "slide_per_unit": round(slide, 3), "said": said}
-    if as_json: print(json.dumps(out, indent=1)); return
-    print(f"\n  {files[0]}   {len(rows)} points   {ys[0]:.1f}% -> {ys[-1]:.1f}%\n")
-    verdict = "healthy" if hook_leak < 25 else "leaking" if hook_leak < 40 else "severe"
-    print(f"  HOOK LEAK   {hook_leak:.1f}% lost in the opening   [{verdict}]")
-    print(f"              under 25 is healthy for this length. Fix the first line before anything else.\n")
-    print("  CLIFFS      the moments people actually left")
+    for (a, high), (b, low) in zip(rows, rows[1:]):
+        if high - low > .8:
+            drops.append(((high - low) / (b - a), a, b, high - low))
+    cliffs, said = [], {}
+    for _, a, b, loss in sorted(drops, key=lambda d: (-d[0], -d[1]))[:5]:
+        t = round(a * scale, 3) if scale else None
+        cliffs.append({'from': a, 'to': b, 'lost': round(loss, 3), 'at_seconds': t})
+        if cues:
+            said[str(a)] = ' '.join(text for s, e, text in cues if s <= t + 4 and e >= t - 4)[:140]
+    if args.json:
+        print(json.dumps(dict(points=len(rows), axis=axis, start=start, hook_range=[x0, x1], hook_leak=leak,
+                              end=last, cliffs=cliffs, slide_per_unit=slide, said=said)))
+        return
+    unit = 'detik' if axis == 'seconds' else '% durasi'
+    print(f'Penurunan {x0:g}–{x1:g} {unit}: {leak:g} poin persentase. Retensi akhir: {last:g}%.')
+    if slide is not None:
+        print(f'Setelah pembukaan: turun {slide:g} poin per {unit}.')
     for c in cliffs:
-        where = f"{c['at_seconds']:.0f}s" if c["at_seconds"] is not None else f"{c['from']}"
-        print(f"    -{c['lost']:5.1f}%  at {where:>8}" + (f"   \"{said.get(str(c['from']),'')}\"" if said else ""))
-    if not cliffs: print("    none steeper than 0.8% - the loss is all slide, not moments")
-    print(f"\n  SLIDE       {slide:.3f}% per unit across the middle")
-    print( "              a flat slide is pacing, not content. Cut the middle, do not rewrite it.\n")
+        print(f"{c['from']:g}–{c['to']:g} {unit}: turun {c['lost']:g} poin. {said.get(str(c['from']), '')}")
 
-if __name__ == "__main__":
+
+if __name__ == '__main__':
     main()

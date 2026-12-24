@@ -1,7 +1,8 @@
 {
  "version": "1.0",
- "note": "21 hook formulas for YouTube. A YouTube hook is the first 15 seconds and it does three jobs: confirm the click the title promised, raise a question the viewer cannot close, and prove the payoff exists. A hook that only does the third is a summary and it leaks. Every formula here carries the shape, a worked example, the failure mode, and the patterns hookscore.py classifies transcribed speech against.",
+ "note": "Contoh fiktif. Ganti angka, peran dan hasil dengan fakta terverifikasi. name, shape, example dan fails_when memuat versi Inggris.",
  "rules": [
+  "Penuhi janji judul dalam 15 detik pertama. Fokus pada satu pertanyaan. Jangan mengarang data.",
   "Confirm the title in the first sentence. A hook that ignores its own title is why people leave at 0:08.",
   "One idea. A hook carrying two promises keeps neither.",
   "Specific beats big. '400 to 200,000 in seven months' outperforms 'massive growth'.",
@@ -18,8 +19,12 @@
    "match": [
     "\\b\\d+(\\.\\d+)?\\s?%",
     "\\b\\d+ (out of|in) \\d+\\b",
-    "\\b\\d{2,}(,\\d{3})+\\b"
-   ]
+    "\\b\\d{2,}(,\\d{3})+\\b",
+    "\\b(?:\\d+ dari \\d+)\\b"
+   ],
+   "nama": "Statistik",
+   "pola": "Sebut rasio dan konteks sampelnya.",
+   "contoh": "3 dari 10 rekaman ini pecah saat volume naik."
   },
   {
    "id": "someone-elses-result",
@@ -30,8 +35,12 @@
    "match": [
     "\\bthis (channel|guy|creator|account)\\b",
     "\\bwent from .* to\\b",
-    "\\bin (a|one|two|three|\\d+) (week|month|year)s?\\b"
-   ]
+    "\\bin (a|one|two|three|\\d+) (week|month|year)s?\\b",
+    "\\b(?:(?:kanal|channel|dia) ini (?:naik|turun|berhasil))\\b"
+   ],
+   "nama": "Hasil orang lain",
+   "pola": "Tunjukkan perubahan pada subjek yang jelas.",
+   "contoh": "Kanal ini naik dari 20 ke 80 penonton. Apa yang berubah?"
   },
   {
    "id": "the-mistake",
@@ -42,8 +51,12 @@
    "match": [
     "\\byou('re| are) (probably |still )?(doing|making)\\b",
     "\\bthe (mistake|reason) (everyone|most people|nobody)\\b",
-    "\\bstop (doing )?\\b"
-   ]
+    "\\bstop (doing )?\\b",
+    "\\b(?:kesalahan|salah saat)\\b"
+   ],
+   "nama": "Kesalahan",
+   "pola": "Peragakan kesalahan dan akibatnya.",
+   "contoh": "Kesalahan ini bikin suara kamu pecah."
   },
   {
    "id": "contrarian-flip",
@@ -54,8 +67,12 @@
    "match": [
     "\\beveryone (says|thinks|tells you)\\b",
     "\\bis (actually )?wrong\\b",
-    "\\bnobody (tells|talks about)\\b"
-   ]
+    "\\bnobody (tells|talks about)\\b",
+    "\\b(?:katanya|banyak yang bilang)\\b"
+   ],
+   "nama": "Melawan anggapan",
+   "pola": "Uji saran umum dengan contoh tandingan.",
+   "contoh": "Katanya mikrofon mahal selalu lebih jernih. Coba dengar ini."
   },
   {
    "id": "the-reveal",
@@ -66,8 +83,12 @@
    "match": [
     "\\bI('m| am) going to show you\\b",
     "\\bhere('s| is) (the|exactly)\\b",
-    "\\bon screen\\b"
-   ]
+    "\\bon screen\\b",
+    "\\b(?:ternyata|terungkap)\\b"
+   ],
+   "nama": "Pengungkapan",
+   "pola": "Buka satu temuan dan simpan penjelasannya.",
+   "contoh": "Ternyata kipas laptop yang menutupi suara saya."
   },
   {
    "id": "the-superlative",
@@ -77,8 +98,12 @@
    "fails_when": "Superlatives are cheap. Earn it by naming what it beat.",
    "match": [
     "\\bthe (best|worst|fastest|easiest|only)\\b",
-    "\\bnumber one\\b"
-   ]
+    "\\bnumber one\\b",
+    "\\b(?:paling|terbaik|terburuk)\\b"
+   ],
+   "nama": "Paling menonjol",
+   "pola": "Batasi klaim pada kelompok yang dibandingkan.",
+   "contoh": "Ini mikrofon paling ringan di antara lima yang saya uji."
   },
   {
    "id": "the-clock",
@@ -89,8 +114,12 @@
    "match": [
     "\\bin (the next )?\\d+ (seconds|minutes|hours)\\b",
     "\\bby the end of this video\\b",
-    "\\bunder \\d+\\b"
-   ]
+    "\\bunder \\d+\\b",
+    "\\b(?:dalam \\d+ (?:detik|menit|jam|hari))\\b"
+   ],
+   "nama": "Berpacu dengan waktu",
+   "pola": "Tetapkan batas waktu yang terlihat.",
+   "contoh": "Dalam 30 detik saya akan bersihkan desis ini."
   },
   {
    "id": "i-tried-it",
@@ -101,8 +130,12 @@
    "match": [
     "\\bI (tried|spent|tested|let|gave)\\b",
     "\\bfor \\d+ (days|weeks|months)\\b",
-    "\\bso you don'?t have to\\b"
-   ]
+    "\\bso you don'?t have to\\b",
+    "\\b(?:(?:saya|aku|gue) (?:mencoba|coba|menguji|tes))\\b"
+   ],
+   "nama": "Eksperimen pribadi",
+   "pola": "Jelaskan percobaan dan cara menilainya.",
+   "contoh": "Saya mencoba rekaman di tiga ruangan tanpa peredam."
   },
   {
    "id": "the-question",
@@ -112,8 +145,12 @@
    "fails_when": "Must be the viewer's question, not yours. Pull it from your own comments.",
    "match": [
     "^(why|how|what|when|should|can|do|does|is)\\b",
-    "\\?\\s*$"
-   ]
+    "\\?\\s*$",
+    "\\b(?:kenapa|mengapa|bagaimana|apakah|gimana)\\b"
+   ],
+   "nama": "Pertanyaan",
+   "pola": "Ajukan pertanyaan spesifik yang dijawab video.",
+   "contoh": "Kenapa suara kamu pecah saat tertawa?"
   },
   {
    "id": "the-before-after",
@@ -124,8 +161,12 @@
    "match": [
     "\\bbefore\\b.*\\bafter\\b",
     "\\bthis was\\b.*\\bthis is\\b",
-    "\\bused to\\b"
-   ]
+    "\\bused to\\b",
+    "\\b(?:sebelum dan sesudah|dulu .+ sekarang)\\b"
+   ],
+   "nama": "Sebelum dan sesudah",
+   "pola": "Perdengarkan dua versi dari sumber sama.",
+   "contoh": "Sebelum dan sesudah diproses, dengarkan bunyi napasnya."
   },
   {
    "id": "the-teardown",
@@ -137,8 +178,12 @@
     "\\b(broke|break|breaking) (it )?down\\b",
     "\\bteardown\\b",
     "\\banalys(ed|ed|is|e)\\b",
-    "\\bI pulled\\b"
-   ]
+    "\\bI pulled\\b",
+    "\\b(?:bedah|membongkar)\\b"
+   ],
+   "nama": "Bedah contoh",
+   "pola": "Tunjuk satu bagian yang bisa dipelajari.",
+   "contoh": "Kita bedah lima detik pertama iklan ini."
   },
   {
    "id": "the-stack",
@@ -149,8 +194,12 @@
    "match": [
     "\\b\\w+ (plus|\\+) \\w+\\b",
     "\\bcombine\\b",
-    "\\btogether\\b"
-   ]
+    "\\btogether\\b",
+    "\\b(?:(?:alat|aplikasi) ini)\\b"
+   ],
+   "nama": "Rangkaian alat",
+   "pola": "Hubungkan tiap alat dengan satu pekerjaan.",
+   "contoh": "Tiga alat ini cukup untuk merekam dari kamar."
   },
   {
    "id": "the-warning",
@@ -162,8 +211,12 @@
     "\\bdo not\\b",
     "\\bdon'?t (upload|post|publish|start)\\b",
     "\\bbefore you\\b",
-    "\\bstop\\b"
-   ]
+    "\\bstop\\b",
+    "\\b(?:jangan|hati-hati|waspada)\\b"
+   ],
+   "nama": "Peringatan",
+   "pola": "Tunjukkan risiko dan langkah pencegahan.",
+   "contoh": "Jangan hapus rekaman asli sebelum mengecek hasil ekspor."
   },
   {
    "id": "the-list",
@@ -173,8 +226,12 @@
    "fails_when": "The count must be exact and every item must be different in kind.",
    "match": [
     "^\\d+ \\w+",
-    "\\b(here are|these are) \\d+\\b"
-   ]
+    "\\b(here are|these are) \\d+\\b",
+    "\\b(?:\\d+ (?:cara|langkah|tips|trik|alasan))\\b"
+   ],
+   "nama": "Daftar",
+   "pola": "Janji jumlah dan jenis hasil.",
+   "contoh": "5 cara mengurangi gema di kamar kosong."
   },
   {
    "id": "the-receipt",
@@ -186,8 +243,12 @@
     "\\bthis is (the|my)\\b",
     "\\bscreenshot\\b",
     "\\bproof\\b",
-    "\\breceipts?\\b"
-   ]
+    "\\breceipts?\\b",
+    "\\b(?:ini (?:bukti|nota|struk|tagihan))\\b"
+   ],
+   "nama": "Bukti langsung",
+   "pola": "Perlihatkan catatan sumber yang sudah disamarkan.",
+   "contoh": "Ini bukti biaya rekaman kami bulan lalu."
   },
   {
    "id": "the-insider",
@@ -198,8 +259,12 @@
    "match": [
     "\\b(nobody|almost nobody|most people) (knows?|opens?|uses?)\\b",
     "\\bhidden\\b",
-    "\\bburied\\b"
-   ]
+    "\\bburied\\b",
+    "\\b(?:sebagai (?:seorang )?\\w+)\\b"
+   ],
+   "nama": "Pengalaman profesi",
+   "pola": "Nyatakan peran yang memang dimiliki.",
+   "contoh": "Sebagai editor, saya selalu mengecek bagian ini dulu."
   },
   {
    "id": "the-impossible",
@@ -211,8 +276,12 @@
     "\\bwithout\\b",
     "\\bnever\\b",
     "\\bin one\\b",
-    "\\bzero\\b"
-   ]
+    "\\bzero\\b",
+    "\\b(?:tanpa .+ bisakah|mustahil)\\b"
+   ],
+   "nama": "Tantangan sulit",
+   "pola": "Peragakan hasil yang tampak sulit sebelum menjelaskan.",
+   "contoh": "Tanpa mikrofon tambahan, bisakah dialog ini terdengar jelas?"
   },
   {
    "id": "the-comparison",
@@ -224,8 +293,12 @@
     "\\bvs\\.?\\b",
     "\\bversus\\b",
     "\\bwhich (one )?(is|wins)\\b",
-    "\\bsame .* (three|two) ways\\b"
-   ]
+    "\\bsame .* (three|two) ways\\b",
+    "\\b(?:mana yang lebih|dibandingkan dengan)\\b"
+   ],
+   "nama": "Perbandingan",
+   "pola": "Uji dua pilihan pada kondisi sama.",
+   "contoh": "Mikrofon kabel atau nirkabel, mana yang lebih jernih?"
   },
   {
    "id": "the-origin",
@@ -236,8 +309,12 @@
    "match": [
     "\\bevery (video|post) .* starts\\b",
     "\\bit all (starts|started)\\b",
-    "\\bthe (real )?reason\\b"
-   ]
+    "\\bthe (real )?reason\\b",
+    "\\b(?:awalnya|bermula|asal mula)\\b"
+   ],
+   "nama": "Asal mula",
+   "pola": "Mulai dari kejadian yang memicu perubahan.",
+   "contoh": "Awalnya saya hanya ingin merekam suara hujan."
   },
   {
    "id": "the-deadline",
@@ -249,8 +326,12 @@
     "\\b(this|next) (week|month|year)\\b",
     "\\bis changing\\b",
     "\\bno longer\\b",
-    "\\bas of\\b"
-   ]
+    "\\bas of\\b",
+    "\\b(?:tinggal \\d+ (?:hari|jam|menit))\\b"
+   ],
+   "nama": "Tenggat",
+   "pola": "Berikan tenggat nyata dan konsekuensinya.",
+   "contoh": "Tinggal 2 hari sebelum lomba ditutup. Sudah cek audionya?"
   },
   {
    "id": "the-direct-address",
@@ -261,8 +342,12 @@
    "match": [
     "^if you\\b",
     "\\bfor (anyone|everyone|people) who\\b",
-    "\\byou specifically\\b"
-   ]
+    "\\byou specifically\\b",
+    "\\b(?:^(?:kalau |jika )?(?:kamu|anda|kalian|lo|lu))\\b"
+   ],
+   "nama": "Sapaan langsung",
+   "pola": "Sapa penonton dengan masalah yang mereka alami.",
+   "contoh": "Kalau kamu sering rekaman di luar, coba dengar anginnya."
   }
  ]
 }

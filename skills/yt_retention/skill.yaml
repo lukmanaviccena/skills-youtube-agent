@@ -1,5 +1,5 @@
 name: yt_retention
 title: "Baca retensi YouTube Studio"
-description: "Read a YouTube Studio audience-retention export and find where viewers actually leave, then say what to change. Use for \"why do people stop watching\", \"my retention is bad\", a pasted retention chart or CSV, or \"fix my pacing\"."
+description: "Analisis CSV retensi penonton YouTube Studio termasuk Shorts, hook leak dan titik turun dengan transkrip."
 category: Konten
 include_in_prompt: false

@@ -1,53 +1,53 @@
-# Skill YouTube untuk Muse
+# YouTube Agent untuk Muse
 
-Sebelas skill riset dan penulisan konten YouTube. Semuanya lokal, tanpa API key, tanpa layanan
-berbayar, tanpa mengunggah apa pun. Skill hanya menulis; unggahan tetap dilakukan pengguna.
+Sebelas skill untuk merencanakan, menulis dan mengevaluasi konten YouTube. Bahasa utama Indonesia. Pemeriksa judul, hook, filler dan bab juga mengenali bahasa Inggris. Skor hanya untuk membandingkan draf, bukan ramalan views atau CTR.
 
-| Skill | Isi |
+| Skill | Hasil |
 |---|---|
-| `yt_audit` | Audit channel: kemasan, konsistensi, 15 detik pertama, apa yang harus diperbaiki dulu. |
-| `yt_chapters` | Bab video dari transkrip, divalidasi dengan aturan YouTube. |
-| `yt_comment` | Draf balasan komentar sesuai suara pembuat, diurutkan mana yang layak dijawab. |
-| `yt_edit` | Daftar keputusan edit dari transkrip: diam, pengisi, ulangan, dengan timecode. |
-| `yt_package` | Judul dan thumbnail sebagai satu pasangan, dicek pemotongan, duplikasi, kesamaran. |
-| `yt_plan` | Rencana unggah seminggu atau sebulan sesuai kapasitas nyata. |
-| `yt_retention` | Baca ekspor retensi YouTube Studio: di detik mana penonton pergi. |
-| `yt_script` | Naskah lengkap dari ide mentah: 21 formula hook, diskor, lalu naskah utuh. |
-| `yt_seo` | Deskripsi, tag, dan teks pencarian untuk kueri yang benar-benar diketik orang. |
-| `yt_shorts` | Shorts yang tersembunyi di video panjang, dengan kalimat pertama baru. |
-| `yt_viral` | Cari yang benar-benar berhasil di niche, diurutkan dari seberapa jauh melampaui channel-nya. |
+| `yt_audit` | Prioritas perbaikan berdasarkan data kanal |
+| `yt_plan` | Kalender sesuai waktu produksi |
+| `yt_script` | Lima pembukaan, dua finalis dan naskah siap baca |
+| `yt_package` | Pasangan judul dan teks thumbnail |
+| `yt_seo` | Deskripsi, kata kunci, kredit dan tag |
+| `yt_comment` | Draf balasan dan komentar yang perlu ditinjau |
+| `yt_edit` | Usulan potong dari transkrip, bukan perubahan media |
+| `yt_chapters` | Draf bab bertimestamp |
+| `yt_shorts` | Kandidat klip dan arahan framing |
+| `yt_retention` | Analisis CSV Studio dan kutipan di titik penurunan |
+| `yt_viral` | Peringkat video terhadap median sampel per kanal |
 
-## Pasang di Muse
+## Instalasi dan verifikasi
 
-Salin setiap folder skill beserta `skill.yaml`-nya ke `~/workspace/custom-skills/`:
+Gunakan installer `muse-love` tahap 6b setelah revisi paket ini masuk daftar versi installer. Untuk menguji salinan lokal sebelum publikasi, jalankan dari root repo ini di Muse. Gunakan folder kosong atau instalasi yang belum memiliki skill `yt_*`. Jika sudah ada, uji di folder sementara dahulu. Jangan menimpa perubahan pengguna.
 
 ```bash
-set -euo pipefail
+set -eu
 K="$HOME/workspace/custom-skills"
+python3 check.py
 mkdir -p "$K"
-cp -R skills/yt_audit skills/yt_chapters skills/yt_comment skills/yt_edit skills/yt_package \
-      skills/yt_plan skills/yt_retention skills/yt_script skills/yt_seo skills/yt_shorts \
-      skills/yt_viral "$K/"
+for src in skills/yt_*; do
+  dst="$K/${src##*/}"
+  if [ -e "$dst" ] || [ -L "$dst" ]; then echo "Sudah ada: $dst" >&2; exit 1; fi
+done
+cp -R skills/yt_* "$K/"
+python3 check.py "$K"
 ```
 
-Cari tiap skill dengan `muse.skill_search`. Semua adapter memakai `include_in_prompt: false`, jadi
-dipanggil lewat pencarian atau saat pengguna menyebutnya.
+Contoh perintah di SKILL.md memakai Python CORE di ~/workspace/production-video/python-venv/bin/python. Dari root repo, uji dengan `python check.py` atau berikan folder custom-skills sebagai argumen untuk menguji instalasi.
 
-Skrip pendamping memakai Python 3 standar (tanpa paket tambahan) dan berada di folder skill
-masing-masing. Panggil dengan path absolut, misalnya
-`python3 ~/workspace/custom-skills/yt_chapters/chapters.py transkrip.srt --target 8`.
+Pasang seluruh paket bersama. `yt_chapters` dan `yt_retention` membaca parser `yt_edit`. `yt_viral` memakai klasifikasi `yt_script`. Muse menemukan skill melalui `muse.skill_search` dengan `include_in_prompt: false`. Semua helper memakai Python 3.10+ standar. Tidak perlu GPU, token, server atau instalasi paket untuk data lokal.
 
-## Profil suara
+## Pemakaian
 
-Enam skill membaca profil suara di `~/workspace/production-video/assets/voice.md`. Kalau belum ada,
-salin `templates/voice.md` ke sana dan isi. Tanpa profil itu, skill meminta tiga video pengguna lalu
-menyimpulkan suaranya sendiri.
+Contoh permintaan Muse: “Gunakan yt_retention untuk menilai CSV terlampir. Kolom pertama dalam detik, video 40 detik. Cocokkan penurunan dengan transkrip dan sarankan satu perubahan pada pembukaan.”
 
-## Batasan
+Jalankan perintah dari folder project yang berisi data. Cari opsi dengan `--help`. Gunakan `--json` untuk meneruskan hasil ke tahap lain.
 
-- Tanpa jaringan, tanpa API, tanpa konektor. Tidak ada data yang dikirim keluar.
-- Hasil kerja ditaruh di `~/workspace/production-video/projects/<slug>/` bila menyangkut produksi
-  video; berkas teks boleh di `~/workspace/your_files/<slug>/`.
-- Jangan menerbitkan atau menjadwalkan unggahan tanpa izin pengguna.
+- Transkrip: SRT, VTT, JSON `segments`, `words` atau array. Waktu dalam detik. Entri bisa berupa `[kata, awal, akhir]`, `start/end/text`, `start/end/word`, `t0/t1/word`, `s/e/w` atau `t/e/x`. Gunakan segmen untuk memeriksa pengulangan kalimat. Jika hanya ada rekaman, baca `skills/yt_edit/SKILL.md` untuk Faster Whisper Tiny lokal melalui `motion_graphics_explainer/speech.py`.
+- Retensi: ekspor dua kolom posisi dan retensi dalam persen. Tentukan `--axis seconds` atau `--axis percent` jika header ambigu. Untuk sumbu persen tambahkan `--duration` dalam detik agar waktu bisa dicocokkan dengan transkrip.
+- Video pembanding: minimal empat judul berbeda per kanal dengan angka views. Contoh entri: `{"channel":"Kanal A","title":"Judul video","views":1200,"url":"..."}`. Berikan sebagai array. Mode online opsional hanya untuk metadata publik dengan izin dan yt-dlp yang sudah tersedia. Tanpa jaringan, berikan ekspor lokal.
+- Gaya kanal: dengan izin, isi salinan `skills/yt_script/templates/voice.md` di `~/workspace/production-video/assets/voice.md`. Jangan menyimpan transkrip pribadi ke repo. Profil bersifat opsional, bukan model suara.
 
-Lisensi perangkat lunak: lihat `LICENSE`.
+Simpan pekerjaan di `~/workspace/production-video/projects/<slug>/` dan hasil akhir di `~/workspace/your_files/<slug>/`. Paket ini tidak mengunggah, menjadwalkan atau memoderasi konten.
+
+Pemberitahuan lisensi asli: [MIT](skills/yt_script/NOTICE.txt).

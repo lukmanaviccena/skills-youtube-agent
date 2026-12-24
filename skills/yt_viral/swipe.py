@@ -1,74 +1,91 @@
 #!/usr/bin/env python3
-"""swipe.py - rank collected videos by how far each beat its OWN channel, then name the formula.
+"""Bandingkan penayangan dengan median kanal dari JSON lokal atau ekspor playlist yt-dlp."""
+import argparse
+import json
+import math
+from pathlib import Path
+import statistics
+import sys
 
-    python3 swipe.py collected.json
-    python3 swipe.py collected.json --min 2.0 --json
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'yt_script'))
+from hookscore import classify
 
-Input is a list you collected - one object per video:
 
-    [{"channel":"Some Channel","title":"...","views":412000,"url":"...","duration":613}, ...]
+def collect(data):
+    parent = {}
+    if isinstance(data, dict):
+        parent = data
+        data = data.get('videos', data.get('entries'))
+    if not isinstance(data, list) or not data:
+        raise ValueError('Perlu daftar video, videos atau entries')
+    seen = set()
+    groups = {}
+    skipped = 0
+    for item in data:
+        if not isinstance(item, dict):
+            skipped += 1
+            continue
+        title = item.get('title')
+        channel = item.get('channel') or item.get('uploader') or item.get('channel_id') or parent.get('channel') or parent.get('channel_id')
+        views = item.get('views', item.get('view_count'))
+        url = item.get('webpage_url') or item.get('url') or ''
+        if not all(isinstance(s, str) and s.strip() for s in (channel, title)) or not isinstance(url, str):
+            skipped += 1
+            continue
+        if not str(views).isdecimal():
+            skipped += 1
+            continue
+        ident = item.get('id') or url
+        if ident and str(ident) in seen:
+            skipped += 1
+            continue
+        if ident:
+            seen.add(str(ident))
+        groups.setdefault(channel.strip(), []).append((title.strip(), int(views), url))
+    if not groups:
+        raise ValueError('Tidak ada video dengan kanal, judul dan jumlah tayangan yang valid')
+    return groups, skipped
 
-Raw view counts rank channel size, not ideas. A 400k video on a 2M-subscriber channel is a normal
-Tuesday; a 400k video on a channel whose median is 30k is the thing worth studying. So every video
-is scored as a MULTIPLE OF ITS OWN CHANNEL'S MEDIAN, which needs at least four videos per channel
-to mean anything - the tool says so rather than quietly ranking on noise.
-
-The formula comes from ~/workspace/custom-skills/yt_script/hooks.json, matched against the TITLE. It is a judgement
-about the words on screen, not a claim about why the video worked.
-"""
-import json, os, re, statistics, sys
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-FORMULAS = json.load(open(os.path.join(HERE, "..", "yt-script", "hooks.json")))["hooks"]
-
-def classify(title):
-    scored = []
-    for f in FORMULAS:
-        n = sum(1 for p in f["match"] if re.search(p, title, re.I))
-        if n: scored.append((n, f["name"]))
-    scored.sort(reverse=True)
-    return scored[0][1] if scored else "Unclassified"
 
 def main():
-    a = sys.argv[1:]
-    as_json = "--json" in a; a = [x for x in a if x != "--json"]
-    lo = float(a[a.index("--min") + 1]) if "--min" in a else 1.5
-    files = [x for x in a if not x.startswith("--") and not re.match(r"^[\d.]+$", x)]
-    if not files or not os.path.exists(files[0]): print(__doc__); sys.exit(1)
-    rows = json.load(open(files[0]))
-    if isinstance(rows, dict): rows = rows.get("videos", [])
-    by = {}
-    for r in rows: by.setdefault(r.get("channel", "?"), []).append(r)
-    out, thin = [], []
-    for ch, vids in by.items():
-        views = [float(v.get("views", 0) or 0) for v in vids]
-        med = statistics.median(views) if views else 0
-        if len(vids) < 4:
-            thin.append((ch, len(vids)))
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('source', type=Path)
+    p.add_argument('--min', type=float, default=1.5)
+    p.add_argument('--json', action='store_true')
+    args = p.parse_args()
+    if not 0 < args.min < math.inf:
+        p.error('--min harus angka positif')
+    try:
+        groups, skipped = collect(json.loads(args.source.read_text(encoding='utf-8-sig')))
+    except (OSError, ValueError) as err:
+        p.error(str(err))
+    out, thin, zero = [], [], []
+    for channel, videos in groups.items():
+        if len(videos) < 4:
+            thin.append((channel, len(videos)))
             continue
-        for v in vids:
-            m = (float(v.get("views", 0) or 0) / med) if med else 0
-            out.append({"channel": ch, "title": v.get("title", ""), "views": int(v.get("views", 0) or 0),
-                        "median": int(med), "multiple": round(m, 2),
-                        "formula": classify(v.get("title", "")), "url": v.get("url", "")})
-    out = [r for r in out if r["multiple"] >= lo]
-    out.sort(key=lambda r: -r["multiple"])
-    if as_json: print(json.dumps({"outliers": out, "skipped_thin_channels": thin}, indent=1)); return
-    print(f"\n  {len(rows)} videos across {len(by)} channels, outliers at {lo}x or better\n")
+        median = statistics.median(v for _, v, _ in videos)
+        if not median:
+            zero.append(channel)
+            continue
+        for title, views, url in videos:
+            multiple = views / median
+            if multiple >= args.min:
+                out.append(dict(channel=channel, title=title, views=views, median=median,
+                                multiple=round(multiple, 3), formula=classify(title)[0], url=url))
+    out.sort(key=lambda r: -r['multiple'])
+    if args.json:
+        print(json.dumps(dict(outliers=out, skipped_thin_channels=thin, zero_median=zero, skipped_rows=skipped)))
+        return
+    print(f'{len(out)} video mencapai {args.min:g}× median. Entri tidak lengkap atau duplikat: {skipped}.')
     for r in out[:25]:
-        print(f"    {r['multiple']:5.2f}x  {r['views']:>9,}  vs {r['median']:>9,} median   {r['channel'][:22]:<22} {r['title'][:52]}")
-        print(f"            {r['formula']}")
-    if not out: print("    nothing cleared the threshold - collect more per channel or lower --min")
-    if thin:
-        print(f"\n  skipped {len(thin)} channel(s) with under 4 videos collected - a median off one or")
-        print( "  two videos is not a median: " + ", ".join(f"{c} ({n})" for c, n in thin[:6]))
-    counts = {}
-    for r in out: counts[r["formula"]] = counts.get(r["formula"], 0) + 1
-    if counts:
-        print("\n  formulas among the outliers")
-        for f, n in sorted(counts.items(), key=lambda x: -x[1]):
-            print(f"    {n:2d}x  {f}")
-    print()
+        print('{multiple:.2f}× | {channel} | {title} | {views} / {median} | {formula} | {url}'.format(**r))
+    for channel, n in thin:
+        print(f'{channel}: hanya {n} video, minimal 4.')
+    for channel in zero:
+        print(f'{channel}: median nol, rasio tidak tersedia.')
 
-if __name__ == "__main__":
+
+if __name__ == '__main__':
     main()
