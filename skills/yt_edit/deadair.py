@@ -6,7 +6,8 @@ import math
 from pathlib import Path
 import re
 
-FILLER = re.compile(r'(?:(?:um+|uh+|er+|ah+|so|okay|ok|right|yeah|like|anyway|basically|actually|you know|i mean|let me see|hold on|e{2,}|em+|h+m+|anu|eh|gimana ya|apa namanya|maksudnya)\b[\s,.-]*)+', re.I)
+FILLER = re.compile(r'(?:um+|uh+|e+h?m+|e{2,}|h+m+|er+|ah+|eh|anu)\b', re.I)
+CONTEXT = re.compile(r'(?:so|okay|ok|right|yeah|like|anyway|basically|actually|well|you know|i mean|let me see|hold on|gimana ya|apa namanya|maksudnya|jadi|nah|sebenarnya)\b', re.I)
 
 
 def parse_ts(s):
@@ -81,7 +82,7 @@ def main():
         cues = load(args.source)
     except (ValueError, TypeError, OSError, OverflowError) as err:
         p.error(str(err))
-    cuts = []
+    cuts, review = [], []
     previous = None
     end = 0
     for i, (s, e, text) in enumerate(cues):
@@ -89,9 +90,13 @@ def main():
         if i and gap > args.floor:
             cuts.append(('DEAD', end + args.floor / 2, s - args.floor / 2, f'jeda {gap:.2f}s'))
         end = max(end, e)
-        if FILLER.fullmatch(text.strip(' ,.-')):
+        spoken = text.strip(' ,.…!?-')
+        if FILLER.fullmatch(spoken):
             cuts.append(('FILLER', s, e, text[:48]))
             continue
+        prefix = FILLER.match(spoken) or CONTEXT.match(spoken)
+        if prefix and (FILLER.match(spoken) or re.match(r'^(?:$|[,.:;…!?-])', spoken[prefix.end():])):
+            review.append(dict(cue_start=s, cue_end=e, token=prefix.group(), text=text[:140]))
         words = re.findall(r'\w+', text.casefold())
         if previous and len(words) >= 3 and words == previous[2] and s - previous[1] <= 5:
             cuts.append(('REPEAT', previous[0], previous[1], text[:48]))
@@ -105,8 +110,10 @@ def main():
         last = max(last, e)
         edits.append(dict(kind=kind, start=round(s, 3), end=round(e, 3), why=why))
     if args.json:
-        print(json.dumps(dict(source=args.source, duration=end, cuts=edits, removed=round(removed, 3), out=round(end-removed, 3))))
+        print(json.dumps(dict(source=args.source, duration=end, cuts=edits, review=review, removed=round(removed, 3), out=round(end-removed, 3))))
     else:
+        for item in review:
+            print('REVIEW  cue {cue_start:.3f}–{cue_end:.3f}  {text}'.format(**item))
         for cut in edits:
             print('{kind:7} {start:.3f}–{end:.3f}  {why}'.format(**cut))
         print(f'{len(edits)} usulan, hemat {removed:.2f}s dari {end:.2f}s transkrip. Tinjau sebelum memotong.')

@@ -81,8 +81,15 @@ def main():
     leak = round(start - y1, 3)
     end, last = rows[-1]
     slide = round((y1 - last) / (end - x1), 4) if end > x1 else None
-    drops = []
+    seconds = {round(x * scale, 6): y for x, y in rows} if scale else {}
+    windows = {str(t): round(seconds[0] - seconds[t], 3) if 0 in seconds and t in seconds else None
+               for t in (5, 10, 30)}
+    short = dur is not None and dur <= 60
+    focus = next((t for t in ((10, 5) if short else (30, 10, 5)) if windows[str(t)] is not None), None)
+    drops, intervals = [], []
     for (a, high), (b, low) in zip(rows, rows[1:]):
+        delta = round(low - high, 3)
+        intervals.append(dict(start=a, end=b, change_pp=delta))
         if high - low > .8:
             drops.append(((high - low) / (b - a), a, b, high - low))
     cliffs, said = [], {}
@@ -90,13 +97,17 @@ def main():
         t = round(a * scale, 3) if scale else None
         cliffs.append({'from': a, 'to': b, 'lost': round(loss, 3), 'at_seconds': t})
         if cues:
-            said[str(a)] = ' '.join(text for s, e, text in cues if s <= t + 4 and e >= t - 4)[:140]
+            said[str(a)] = ' '.join(text for s, e, text in cues if s < b * scale and e > a * scale)[:140]
     if args.json:
         print(json.dumps(dict(points=len(rows), axis=axis, start=start, hook_range=[x0, x1], hook_leak=leak,
+                              drop_pp=windows, focus_seconds=focus, intervals=intervals,
                               end=last, cliffs=cliffs, slide_per_unit=slide, said=said)))
         return
     unit = 'detik' if axis == 'seconds' else '% durasi'
     print(f'Penurunan {x0:g}–{x1:g} {unit}: {leak:g} poin persentase. Retensi akhir: {last:g}%.')
+    for t, loss in windows.items():
+        if loss is not None:
+            print(f'0–{t} detik: {loss:g} poin penurunan' + (' (fokus)' if int(t) == focus else ''))
     if slide is not None:
         print(f'Setelah pembukaan: turun {slide:g} poin per {unit}.')
     for c in cliffs:

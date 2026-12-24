@@ -162,7 +162,8 @@
     "\\bbefore\\b.*\\bafter\\b",
     "\\bthis was\\b.*\\bthis is\\b",
     "\\bused to\\b",
-    "\\b(?:sebelum dan sesudah|dulu .+ sekarang)\\b"
+    "\\b(?:sebelum(?:nya)?.{0,90}?(?:sesudah|setelah)(?:nya)?|(?:dulu|awalnya|ini suara aslinya).{1,90}sekarang)\\b",
+    "\\b(?:dengar(?:kan)? (?:beda|perbedaan)nya|(?:coba )?bandingkan (?:dua|kedua) (?:rekaman|versi|gambar|hasil)(?: ini)?)\\b"
    ],
    "nama": "Sebelum dan sesudah",
    "pola": "Perdengarkan dua versi dari sumber sama.",

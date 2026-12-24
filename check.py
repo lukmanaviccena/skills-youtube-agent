@@ -71,4 +71,28 @@ with tempfile.TemporaryDirectory() as tmp:
     export = dict(channel='A', entries=[dict(title='Uji', view_count=v['views']) for v in videos] + [None])
     r = run('swipe', save('playlist.json', export))
     assert r['skipped_rows'] == 1 and r['outliers'][0]['median'] == 50
-print('OK: 11 skill, 21 formula, 6 helper Python')
+    sample = save('audit.csv', 'seconds,retention\n0,100\n5,78\n10,70\n15,66\n20,60\n25,59\n30,52\n35,47\n40,43')
+    result = run('retention', sample, '--duration', '40')
+    assert result['drop_pp'] == {'5': 22, '10': 30, '30': 48} and result['focus_seconds'] == 10
+    assert result['intervals'][0]['change_pp'] == -22
+    assert run('retention', pct, '--duration', '60')['drop_pp']['5'] is None
+    assert run('retention', pct)['focus_seconds'] is None
+    cue = save('review.json', [['Ehm, kali ini', 7, 11], ['Jadi juara', 12, 14], ['Well, hello', 14, 16]])
+    result = run('deadair', cue)
+    assert [x['token'] for x in result['review']] == ['Ehm', 'Well'] and result['removed'] == .55
+    assert run('deadair', save('ok.json', [['OK', 0, 1]]))['cuts'] == []
+    assert chapters['chapters'][0]['context'].startswith('Topik video nomor 0')
+    for text in ('Dengarkan sebelum dibersihkan, lalu sesudahnya', 'Coba bandingkan dua rekaman ini', 'Dengar bedanya?'):
+        hook = run('hookscore', '--hook', text)[0]
+        assert hook['formula'] == 'Sebelum dan sesudah' and hook['weakest'] in hook['properties'], hook
+    run('title', save('mix.txt', 'Judul\nThumbnail: HASIL'), invalid=True)
+    t = run('title', '--title', 'Desis Rekaman Berkurang di Audacity, Tanpa Suara Robot')[0]
+    assert len(t['preview_30']) == 30 and len(t['preview_40']) == 40 and any(i[0] == 'promise' for i in t['issues'])
+    scenes = [dict(seconds=6, demo=3, text='Dengarkan desis ini sebelum dibersihkan, lalu sesudahnya — tanpa membuat suara kamu seperti robot.'),
+              dict(seconds=6, demo=6, text=''), dict(seconds=5, text='Desis masih terdengar? Jauhkan mikrofon dari kipas saat merekam. Bagian mana yang paling membantu kamu?')]
+    pace = run('pacing', save('scenes.json', scenes))
+    assert pace['review'] == [1, 3] and [s['required_wpm'] for s in pace['scenes']] == [260, None, 180]
+    for bad in [[], [dict(seconds=1, text='x', pause=2)], [dict(seconds=True, text='')]]:
+        run('pacing', save('bad.json', bad), invalid=True)
+
+print('OK: 11 skill, 21 formula, 7 helper Python')

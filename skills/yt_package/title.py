@@ -29,6 +29,8 @@ def check(title, thumb=None):
         issues.append(('shouting', 'Periksa penggunaan huruf kapital'))
     vague = sorted(set(words(t)) & VAGUE)
     if vague: issues.append(('vague', 'Ganti klaim umum dengan detail: ' + ', '.join(vague)))
+    if re.search(r'\b(?:dijamin|pasti berhasil|tanpa suara robot|hilang total|selamanya|guaranteed|never fails)\b|100%', t + ' ' + (thumb or ''), re.I):
+        issues.append(('promise', 'Cek bukti untuk janji mutlak pada judul atau thumbnail'))
     if re.search(r'\d', t): good.append('Cek angka dengan sumber')
     if t.endswith('?'): good.append('Pertanyaan terbuka')
     front = [w for w in words(t)[:3] if w not in STOP]
@@ -43,7 +45,7 @@ def check(title, thumb=None):
         if len(words(thumb)) > 4:
             issues.append(('thumb-length', 'Coba ringkas thumbnail menjadi 2–4 kata'))
     score = 0 if n > HARD else max(0, min(100, 100 - 14 * len(issues) + 4 * len(good)))
-    return dict(title=t, chars=n, score=score, issues=issues, good=good)
+    return dict(title=t, chars=n, preview_30=t[:30], preview_40=t[:40], score=score, issues=issues, good=good)
 
 
 def main():
@@ -58,6 +60,8 @@ def main():
         lines = [args.title] if args.file is None else args.file.read_text(encoding='utf-8-sig').splitlines()
     except (ValueError, OSError) as err:
         p.error(str(err))
+    if args.file and any(re.match(r'^\s*(?:thumbnail|komentar(?: simulasi)?|comment)\s*:', t, re.I) for t in lines):
+        p.error('Pisahkan judul, thumbnail dan komentar. Gunakan --thumb untuk teks thumbnail.')
     rows = [check(t, args.thumb) for t in lines if t.strip()]
     if not rows:
         p.error('Judul kosong')

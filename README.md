@@ -50,4 +50,8 @@ Jalankan perintah dari folder project yang berisi data. Cari opsi dengan `--help
 
 Simpan pekerjaan di `~/workspace/production-video/projects/<slug>/` dan hasil akhir di `~/workspace/your_files/<slug>/`. Paket ini tidak mengunggah, menjadwalkan atau memoderasi konten.
 
+## Pemeriksaan sebelum rekaman
+
+Pisahkan judul, thumbnail dan komentar. Periksa kecepatan narasi dengan [format adegan](skills/yt_script/SKILL.md) dan `python -B skills/yt_script/pacing.py adegan.json --wpm 150 --json`. Periksa nomor adegan di review meski total durasi cukup. Jalankan `python -B check.py` untuk uji offline ketujuh helper.
+
 Pemberitahuan lisensi asli: [MIT](skills/yt_script/NOTICE.txt).

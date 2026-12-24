@@ -85,7 +85,8 @@ def main():
     for t in lines:
         if t.strip():
             parts, verdict, name, hits = score(t)
-            out.append(dict(hook=t.strip(), properties=parts, verdict=verdict, band=band(verdict), formula=name, matched=hits))
+            weakest = min(parts, key=parts.get)
+            out.append(dict(weakest=weakest, hook=t.strip(), properties=parts, verdict=verdict, band=band(verdict), formula=name, matched=hits))
     if not out:
         p.error('Pembukaan kosong')
     out.sort(key=lambda r: -r['verdict'])

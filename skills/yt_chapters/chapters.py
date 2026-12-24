@@ -63,11 +63,13 @@ def main():
     for n, t in enumerate(picked):
         end = picked[n + 1] if n + 1 < len(picked) else dur
         text = " ".join(c[2] for c in cues if c[0] >= t and c[0] < end)
-        kw = [w for w in keywords(text)]
-        kw.sort(key=lambda w: (-text.lower().count(w), w))
-        title = " ".join(w.capitalize() for w in kw[:3]) or "Bagian"
+        context = ' '.join(text.split())
+        first = re.split(r'(?<=[.!?])\s+', context, maxsplit=1)[0]
+        title = ' '.join(first.split()[:9]) or 'Bagian'
+        if title != first and first:
+            title += '…'
         chapters.append({"start": round(t, 2), "label": mmss(t), "draft_title": title,
-                         "seconds": round(end - t, 2)})
+                         "context": context[:360], "seconds": round(end - t, 2)})
     ok = len(chapters) >= 3 and chapters[0]["start"] == 0 and all(c["seconds"] >= MIN for c in chapters)
     if as_json:
         print(json.dumps({"valid": ok, "chapters": chapters}, indent=1)); return
